@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { trackEvent } from "../analytics/pendo";
 import { usersApi } from "../api/users";
 import { useAuth } from "../auth/AuthContext";
 
@@ -18,9 +19,18 @@ export function AccountPage() {
     event.preventDefault();
     setSaving(true);
     setMessage(null);
+    const nameChanged = name.trim() !== user.name;
+    const emailChanged = email.trim() !== user.email;
     try {
       updateUser(await usersApi.update(user.id, { name: name.trim(), email: email.trim() }));
       setMessage("Profile saved.");
+      // The profile is saved. Sends flags for the changed fields, never their values.
+      trackEvent("profile_updated", {
+        nameChanged,
+        emailChanged,
+        role: user.role,
+        accountPlan: account.plan,
+      });
     } catch (e) {
       setMessage((e as Error).message);
     } finally {

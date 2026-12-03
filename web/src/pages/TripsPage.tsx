@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { tripsApi, type Trip } from "../api/trips";
+import { daysBetween, todayIsoDate, trackEvent } from "../analytics/pendo";
 import { TripList } from "../components/TripList";
 
 /** The signed-in user's trips. */
@@ -20,6 +21,15 @@ export function TripsPage() {
       setError(null);
       await tripsApi.remove(trip.id);
       setTrips((current) => current.filter((t) => t.id !== trip.id));
+      // The trip is deleted. The Remove click fires even when the delete fails.
+      trackEvent("trip_removed", {
+        tripId: trip.id,
+        destination: trip.destination,
+        startDate: trip.startDate,
+        daysUntilStart: daysBetween(todayIsoDate(), trip.startDate),
+        travelers: trip.travelers,
+        remainingTripCount: trips.filter((t) => t.id !== trip.id).length,
+      });
     } catch (e) {
       setError((e as Error).message);
     }
