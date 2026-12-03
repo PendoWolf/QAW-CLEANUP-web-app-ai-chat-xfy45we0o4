@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { trackEvent } from "../analytics/pendo";
 import { authApi, type Account, type User } from "../api/auth";
 import { clearSession, readSession, saveSession } from "./session";
 
 interface AuthState {
   user: User | null;
   account: Account | null;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Signs in. `redirectPath` is where the app goes next, recorded with the sign-in Track Event. */
+  signIn: (email: string, password: string, redirectPath?: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Replaces the signed-in user's details, after they edit their profile. */
   updateUser: (user: User) => void;
@@ -38,10 +40,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [session]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string, redirectPath?: string) => {
     const signedIn = await authApi.signIn(email, password);
     saveSession(signedIn);
     setSession(signedIn);
+    // The credentials were accepted. No email or name is sent.
+    trackEvent("sign_in_completed", {
+      role: signedIn.user.role,
+      accountPlan: signedIn.account.plan,
+      ...(redirectPath ? { redirectPath } : {}),
+    });
   }, []);
 
   const signOut = useCallback(async () => {
